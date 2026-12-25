@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <!-- iPhone / iOS PWA Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ജലധാര">
+    <meta name="theme-color" content="#083a6d">
+    <link rel="apple-touch-icon" href="icon.png">
+    <title>ജലധാര</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Font: Noto Sans Malayalam -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        malayalam: ['"Noto Sans Malayalam"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Base styling & iPhone safe areas */
+        body {
+            font-family: 'Noto Sans Malayalam', sans-serif;
+            background-color: #eaf6f6;
+            color: #0b2e33;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: contain;
+            padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+        }
+
+        .header-gradient {
+            background: linear-gradient(110deg, #083a6d 0%, #0a5648 100%);
+            padding-top: env(safe-area-inset-top);
+        }
+
+        .bottom-nav-safe {
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        /* Prevent iOS Safari auto-zoom on inputs */
+        input[type="number"], input[type="text"], input[type="date"] {
+            font-size: max(16px, 1rem);
+        }
+
+        /* Hide number input spinners */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        /* Animations */
+        @keyframes fadeInScale {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .modal-animate {
+            animation: fadeInScale 0.2s ease-out forwards;
+        }
+
+        @keyframes toastSlide {
+            from { opacity: 0; transform: translate(-50%, 16px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+        .toast-animate {
+            animation: toastSlide 0.22s ease-out forwards;
+        }
+
+        .tab-panel {
+            display: none;
+        }
+        .tab-panel.active {
+            display: block;
+        }
+    </style>
+</head>
+<body class="font-malayalam min-h-screen">
+
+    <!-- 1. Top Header with Gradient -->
+    <header class="header-gradient text-white sticky top-0 z-30 shadow-md">
+        <div class="max-w-md mx-auto px-4 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <!-- Mint-teal water droplet SVG icon -->
+                <svg class="w-9 h-9 shrink-0" viewBox="0 0 36 42" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M18 2C18 2 4 19.5 4 28C4 35.732 10.268 42 18 42C25.732 42 32 35.732 32 28C32 19.5 18 2 18 2Z" fill="#64e0b8"/>
+                    <path d="M12.5 29C12.5 26 14 23 15.5 20.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.55"/>
+                </svg>
+                <h1 class="text-3xl font-extrabold tracking-wide leading-none">ജലധാര</h1>
+            </div>
+
+            <!-- Subtle Cloud Sync Dot Indicator -->
+            <div id="headerSyncPill" class="flex items-center gap-1.5 bg-white/15 px-2.5 py-1 rounded-full text-xs font-bold">
+                <span id="headerSyncDot" class="w-2 h-2 rounded-full bg-yellow-300 animate-pulse"></span>
+                <span id="headerSyncText">സിങ്ക്...</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 2. Date Navigation Bar -->
+    <div class="bg-white border-b border-blue-100 sticky z-20 shadow-sm" style="top: calc(64px + env(safe-area-inset-top));">
+        <div class="max-w-md mx-auto px-4 py-3.5 flex items-center justify-between gap-2">
+            <button id="prevDayBtn" type="button" aria-label="മുൻപത്തെ ദിവസം"
+                class="w-12 h-12 rounded-full bg-[#b5d4f7] hover:bg-[#9cc6f4] active:scale-95 text-[#083a6d] flex items-center justify-center shrink-0 transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                </svg>
+            </button>
+
+            <!-- Tap-to-open Date Picker -->
+            <label class="relative flex-1 text-center cursor-pointer py-1 px-2 rounded-xl active:bg-blue-50 transition">
+                <span id="displayDateText" class="text-xl sm:text-2xl font-extrabold text-[#083a6d] leading-tight block">
+                    ഇന്ന് · -- --- ----
+                </span>
+                <input type="date" id="datePickerInput" class="absolute inset-0 opacity-0 w-full h-full cursor-pointer">
+            </label>
+
+            <button id="nextDayBtn" type="button" aria-label="അടുത്ത ദിവസം"
+                class="w-12 h-12 rounded-full bg-[#b5d4f7] hover:bg-[#9cc6f4] active:scale-95 text-[#083a6d] flex items-center justify-center shrink-0 transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <main class="max-w-md mx-auto px-3.5 pt-4 space-y-4">
+
+        <!-- ================= TAB 1: ഇന്ന് (TODAY / DAILY ENTRY) ================= -->
+        <section id="tab-today" class="tab-panel active space-y-4">
+            <div id="workerCardsContainer" class="space-y-4">
+                <!-- Worker cards rendered dynamically by JS -->
+            </div>
+
+            <!-- Dashed Add Worker Button -->
+            <button id="openAddWorkerBtn" type="button"
+                class="w-full bg-white hover:bg-blue-50/60 active:scale-[0.99] border-2 border-dashed border-[#7eb8f0] text-[#0b5ca8] font-extrabold text-xl py-4 px-4 rounded-2xl shadow-sm flex items-center justify-center gap-2 transition min-h-[64px]">
+                <span>+ തൊഴിലാളിയെ ചേർക്കുക</span>
+            </button>
+        </section>
+
+        <!-- ================= TAB 2: ആകെ (SUMMARY / TOTALS) ================= -->
+        <section id="tab-summary" class="tab-panel space-y-4">
+            <!-- Daily Summary Card -->
+            <div class="bg-white rounded-2xl border-2 border-[#b8ebd0] p-5 shadow-sm space-y-4">
+                <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
+                    <h2 class="text-xl font-extrabold text-[#083a6d]">തിരഞ്ഞെടുത്ത ദിവസത്തെ ആകെ</h2>
+                    <span id="summaryDateLabel" class="text-sm font-bold bg-[#e2f2fc] text-[#083a6d] px-3 py-1 rounded-full">ഇന്ന്</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-[#e6f7f1] rounded-xl p-3.5 text-center">
+                        <div class="text-sm font-bold text-[#1d6e54]">ഹാജരായവർ</div>
+                        <div id="dailyPresentCount" class="text-3xl font-extrabold text-[#0b3d2e] mt-1">0</div>
+                    </div>
+                    <div class="bg-[#e2f2fc] rounded-xl p-3.5 text-center">
+                        <div class="text-sm font-bold text-[#1e5388]">ആകെ മണിക്കൂർ</div>
+                        <div id="dailyTotalHours" class="text-3xl font-extrabold text-[#083a6d] mt-1">0</div>
+                    </div>
+                </div>
+
+                <div class="bg-[#fbf0df] rounded-xl p-4 text-center">
+                    <div class="text-base font-bold text-[#7c5318]">ഇന്നത്തെ ആകെ തുക</div>
+                    <div id="dailyTotalAmount" class="text-4xl font-extrabold text-[#4a2f08] mt-1">₹ 0</div>
+                </div>
+            </div>
+
+            <!-- Monthly Worker-wise Breakdown -->
+            <div class="bg-white rounded-2xl border-2 border-[#b8ebd0] p-5 shadow-sm space-y-3">
+                <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
+                    <h2 class="text-xl font-extrabold text-[#083a6d]">മാസത്തെ ആകെ കണക്ക്</h2>
+                    <span id="summaryMonthLabel" class="text-sm font-bold bg-[#e6f7f1] text-[#1d6e54] px-3 py-1 rounded-full">---</span>
+                </div>
+
+                <div class="bg-[#083a6d] text-white rounded-xl p-4 flex items-center justify-between">
+                    <div>
+                        <div class="text-sm font-semibold text-blue-100">ആകെ മാസ തുക</div>
+                        <div id="monthlyGrandTotal" class="text-3xl font-extrabold mt-0.5">₹ 0</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-sm font-semibold text-blue-100">ആകെ മണിക്കൂർ</div>
+                        <div id="monthlyGrandHours" class="text-2xl font-extrabold mt-0.5">0</div>
+                    </div>
+                </div>
+
+                <div id="workerSummaryList" class="space-y-3 pt-1">
+                    <!-- Worker-wise summary cards inserted by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 3: ചാർട്ട് (CHART) ================= -->
+        <section id="tab-chart" class="tab-panel space-y-4">
+            <!-- Worker-wise Total Wages Bar Chart -->
+            <div class="bg-white rounded-2xl border-2 border-[#b8ebd0] p-5 shadow-sm space-y-4">
+                <h2 class="text-xl font-extrabold text-[#083a6d]">തൊഴിലാളി അടിസ്ഥാനത്തിൽ (ഈ മാസം)</h2>
+                <div id="workerChartContainer" class="space-y-3.5">
+                    <!-- Horizontal bars rendered by JS -->
+                </div>
+            </div>
+
+            <!-- Recent 7 Days Wage Bar Chart -->
+            <div class="bg-white rounded-2xl border-2 border-[#b8ebd0] p-5 shadow-sm space-y-4">
+                <h2 class="text-xl font-extrabold text-[#083a6d]">കഴിഞ്ഞ 7 ദിവസത്തെ തുക</h2>
+                <div id="dailyChartContainer" class="flex items-end justify-between gap-2 h-48 pt-6 px-1 border-b-2 border-gray-200">
+                    <!-- Vertical bars rendered by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 4: ബാക്കപ്പ് (BACKUP) ================= -->
+        <section id="tab-backup" class="tab-panel space-y-4">
+            <!-- Cloud Sync Status Card -->
+            <div class="bg-white rounded-2xl border-2 border-[#b8ebd0] p-5 shadow-sm space-y-3">
+                <h2 class="text-xl font-extrabold text-[#083a6d]">ക്ലൗഡ് ബാക്കപ്പ് നില</h2>
+                <div id="backupSyncStatusBox" class="flex items-center gap-3 bg-[#e6f7f1] border border-[#b8ebd0] rounded-xl p-4">
+                    <span id="backupSyncDot" class="w-4 h-4 rounded-full bg-yellow-400 shrink-0"></span>
+                    <div>
+                        <div id="backupSyncTitle" class="text-lg font-extrabold text-[#0b3d2e]">കണക്റ്റ് ചെയ്യുന്നു...</div>
+                        <div id="backupSyncDesc" class="text-sm font-semibold text-[#1d6e54]">വിവരങ്ങൾ ഫോണിൽ സുരക്ഷിതമായി സൂക്ഷിക്കുന്നു</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Share Malayalam Summary -->
+            <div class="bg-white rounded-2xl border-2 border-[#b8ebd0] p-5 shadow-sm space-y-3">
+                <h2 class="text-xl font-extrabold text-[#083a6d]">കണക്ക് പങ്കിടാം</h2>
+                <button id="shareSummaryBtn" type="button"
+                    class="w-full bg-[#6ea31e] hover:bg-[#5c8918] active:scale-[0.98] text-white font-extrabold text-xl py-4 rounded-xl shadow flex items-center justify-center gap-2 min-h-[60px] transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
+                    </svg>
+                    <span>ഇന്നത്തെ കണക്ക് ഷെയർ ചെയ്യുക</span>
+                </button>
+            </div>
+
+            <!-- JSON Export / Import -->
+            <div class="bg-white rounded-2xl border-2 border-[#b8ebd0] p-5 shadow-sm space-y-3">
+                <h2 class="text-xl font-extrabold text-[#083a6d]">ഫയൽ ബാക്കപ്പ് (JSON)</h2>
+
+                <button id="exportJsonBtn" type="button"
+                    class="w-full bg-[#083a6d] hover:bg-[#062b52] active:scale-[0.98] text-white font-extrabold text-lg py-3.5 rounded-xl flex items-center justify-center gap-2 min-h-[56px] transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                    </svg>
+                    <span>ബാക്കപ്പ് ഡൗൺലോഡ് ചെയ്യുക</span>
+                </button>
+
+                <label class="w-full bg-[#e2f2fc] hover:bg-[#cde7fa] active:scale-[0.98] text-[#083a6d] border-2 border-[#7eb8f0] font-extrabold text-lg py-3.5 rounded-xl flex items-center justify-center gap-2 min-h-[56px] cursor-pointer transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                    </svg>
+                    <span>ബാക്കപ്പ് തിരികെ എടുക്കുക</span>
+                    <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden">
+                </label>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 3. Fixed 4-Tab Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-blue-100 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] z-40 bottom-nav-safe">
+        <div class="max-w-md mx-auto grid grid-cols-4">
+            <button type="button" data-tab="today" class="nav-tab-btn py-2.5 flex flex-col items-center justify-center gap-1 transition bg-[#e2f2fc] text-[#083a6d]">
+                <!-- Water droplet icon -->
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2.5C12 2.5 5 11.2 5 15.8C5 19.6 8.1 22.5 12 22.5C15.9 22.5 19 19.6 19 15.8C19 11.2 12 2.5 12 2.5Z"/>
+                </svg>
+                <span class="text-sm font-extrabold">ഇന്ന്</span>
+            </button>
+
+            <button type="button" data-tab="summary" class="nav-tab-btn py-2.5 flex flex-col items-center justify-center gap-1 transition text-gray-500">
+                <!-- Sigma icon -->
+                <span class="text-2xl font-extrabold leading-none h-6 flex items-center">Σ</span>
+                <span class="text-sm font-bold">ആകെ</span>
+            </button>
+
+            <button type="button" data-tab="chart" class="nav-tab-btn py-2.5 flex flex-col items-center justify-center gap-1 transition text-gray-500">
+                <!-- Bar chart icon -->
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 20h16M7 16v-5m5 5V7m5 9v-8"/>
+                </svg>
+                <span class="text-sm font-bold">ചാർട്ട്</span>
+            </button>
+
+            <button type="button" data-tab="backup" class="nav-tab-btn py-2.5 flex flex-col items-center justify-center gap-1 transition text-gray-500">
+                <!-- Down arrow icon -->
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0l-4-4m4 4l4-4M5 20h14"/>
+                </svg>
+                <span class="text-sm font-bold">ബാക്കപ്പ്</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Add Worker Modal -->
+    <div id="addWorkerModal" class="fixed inset-0 bg-black/55 z-50 hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="modal-animate bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border-2 border-[#b8ebd0] space-y-5">
+            <div class="flex items-center justify-between">
+                <h3 class="text-2xl font-extrabold text-[#083a6d]">പുതിയ തൊഴിലാളി</h3>
+                <button id="closeAddWorkerBtn" type="button" class="w-10 h-10 bg-gray-100 rounded-full text-gray-700 font-bold text-xl flex items-center justify-center">×</button>
+            </div>
+
+            <form id="addWorkerForm" class="space-y-4">
+                <div>
+                    <label for="newWorkerName" class="block text-base font-bold text-gray-700 mb-1.5">പേര്</label>
+                    <input type="text" id="newWorkerName" placeholder="ഉദാ: മണി" required
+                        class="w-full bg-gray-50 border-2 border-gray-300 focus:border-[#083a6d] focus:outline-none rounded-xl px-4 py-3 text-xl font-bold">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="newWorkerHours" class="block text-base font-bold text-[#1d6e54] mb-1.5">സാധാരണ മണിക്കൂർ</label>
+                        <input type="number" id="newWorkerHours" inputmode="decimal" step="0.5" min="0" value="8" required
+                            class="w-full bg-[#e6f7f1] border-2 border-[#b8ebd0] rounded-xl px-3 py-3 text-2xl font-extrabold text-[#0b3d2e] text-center">
+                    </div>
+                    <div>
+                        <label for="newWorkerWage" class="block text-base font-bold text-[#7c5318] mb-1.5">സാധാരണ രൂപ</label>
+                        <input type="number" id="newWorkerWage" inputmode="numeric" min="0" value="800" required
+                            class="w-full bg-[#fbf0df] border-2 border-[#ecd6b3] rounded-xl px-3 py-3 text-2xl font-extrabold text-[#4a2f08] text-center">
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-[#6ea31e] hover:bg-[#5c8918] text-white font-extrabold text-xl py-3.5 rounded-xl shadow min-h-[56px]">
+                    ചേർക്കുക
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Delete Worker Confirmation Modal -->
+    <div id="deleteWorkerModal" class="fixed inset-0 bg-black/55 z-50 hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="modal-animate bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center space-y-5">
+            <div class="w-16 h-16 bg-red-100 text-[#e04a42] rounded-full flex items-center justify-center mx-auto text-3xl font-extrabold">×</div>
+            <div>
+                <h3 class="text-2xl font-extrabold text-gray-900">ഒഴിവാക്കണോ?</h3>
+                <p id="deleteWorkerMsg" class="text-lg font-bold text-gray-600 mt-2">ഈ തൊഴിലാളിയെ ലിസ്റ്റിൽ നിന്ന് മാറ്റണോ?</p>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <button id="cancelDeleteWorkerBtn" type="button" class="bg-gray-200 text-gray-900 font-bold text-lg py-3 rounded-xl min-h-[52px]">വേണ്ട</button>
+                <button id="confirmDeleteWorkerBtn" type="button" class="bg-[#e04a42] text-white font-bold text-lg py-3 rounded-xl min-h-[52px]">ഒഴിവാക്കാം</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed left-1/2 -translate-x-1/2 z-50 hidden" style="bottom: calc(5.2rem + env(safe-area-inset-bottom));">
+        <div id="toastText" class="toast-animate bg-[#083a6d] text-white text-lg font-extrabold px-6 py-3 rounded-2xl shadow-xl whitespace-nowrap">
+            സേവ് ചെയ്തു
+        </div>
+    </div>
+
+    <!-- App Script (Firebase + LocalStorage Fallback) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        (function () {
+            const STORAGE_KEY = 'jaladhara_wage_app_v1';
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'jaladhara-app';
+
+            const ML_MONTHS = [
+                'ജനുവരി', 'ഫെബ്രുവരി', 'മാർച്ച്', 'ഏപ്രിൽ', 'മേയ്', 'ജൂൺ',
+                'ജൂലൈ', 'ഓഗസ്റ്റ്', 'സെപ്റ്റംബർ', 'ഒക്ടോബർ', 'നവംബർ', 'ഡിസംബർ'
+            ];
+
+            // Default initial data (matches user mockup)
+            const DEFAULT_STATE = {
+                workers: [
+                    { id: 'w-raju', name: 'രാജു', defaultHours: 8, defaultWage: 800 },
+                    { id: 'w-suresh', name: 'സുരേഷ്', defaultHours: 6, defaultWage: 600 }
+                ],
+                // records: { "YYYY-MM-DD": { "w-raju": { hours: 8, wage: 800, status: 'present' } } }
+                records: {}
+            };
+
+            let appState = { workers: [], records: {} };
+            let selectedDate = getTodayStr();
+            let workerToDeleteId = null;
+            let toastTimer = null;
+
+            // Firebase handles
+            let db = null;
+            let currentUser = null;
+            let cloudUnsub = null;
+
+            // Date Helpers
+            function getTodayStr() {
+                const d = new Date();
+                return toDateStr(d);
+            }
+
+            function toDateStr(d) {
+                const y = d.getFullYear();
+                const m = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${y}-${m}-${day}`;
+            }
+
+            function parseDateStr(str) {
+                const [y, m, d] = str.split('-').map(Number);
+                return new Date(y, m - 1, d);
+            }
+
+            function formatIndian(num) {
+                return Number(num || 0).toLocaleString('en-IN');
+            }
+
+            function formatHours(num) {
+                const n = Number(num || 0);
+                return Number.isInteger(n) ? String(n) : n.toFixed(1);
+            }
+
+            function showToast(msg, isError = false) {
+                const toast = document.getElementById('toast');
+                const toastText = document.getElementById('toastText');
+                toastText.textContent = msg;
+                toastText.style.backgroundColor = isError ? '#e04a42' : '#083a6d';
+                toast.classList.remove('hidden');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => toast.classList.add('hidden'), 2200);
+            }
+
+            function updateSyncUI(status) {
+                const hDot = document.getElementById('headerSyncDot');
+                const hText = document.getElementById('headerSyncText');
+                const bDot = document.getElementById('backupSyncDot');
+                const bTitle = document.getElementById('backupSyncTitle');
+                const bDesc = document.getElementById('backupSyncDesc');
+
+                if (status === 'synced') {
+                    hDot.className = 'w-2 h-2 rounded-full bg-[#64e0b8]';
+                    hText.textContent = 'സേവ് ചെയ്തു';
+                    bDot.className = 'w-4 h-4 rounded-full bg-[#6ea31e] shrink-0';
+                    bTitle.textContent = 'ക്ലൗഡ് ബാക്കപ്പ് സജീവം';
+                    bDesc.textContent = 'എല്ലാ വിവരങ്ങളും ഓട്ടോമാറ്റിക്കായി സേവ് ചെയ്യപ്പെടുന്നു';
+                } else if (status === 'syncing') {
+                    hDot.className = 'w-2 h-2 rounded-full bg-yellow-300 animate-pulse';
+                    hText.textContent = 'സിങ്ക്...';
+                    bDot.className = 'w-4 h-4 rounded-full bg-yellow-400 animate-pulse shrink-0';
+                    bTitle.textContent = 'സിങ്ക് ചെയ്യുന്നു...';
+                    bDesc.textContent = 'ക്ലൗഡിലേക്ക് വിവരങ്ങൾ അപ്‌ഡേറ്റ് ചെയ്യുന്നു';
+                } else {
+                    hDot.className = 'w-2 h-2 rounded-full bg-orange-300';
+                    hText.textContent = 'ഓഫ്‌ലൈൻ';
+                    bDot.className = 'w-4 h-4 rounded-full bg-orange-400 shrink-0';
+                    bTitle.textContent = 'ഫോൺ സ്റ്റോറേജ് മാത്രം';
+                    bDesc.textContent = 'ഇന്റർനെറ്റ് കിട്ടുമ്പോൾ ബാക്കപ്പ് ഡൗൺലോഡ് ചെയ്ത് സൂക്ഷിക്കാം';
+                }
+            }
+
+            // LocalStorage persistence
+            function loadLocal() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && Array.isArray(parsed.workers)) {
+                            appState = {
+                                workers: parsed.workers,
+                                records: parsed.records || {}
+                            };
+                            return;
+                        }
+                    }
+                } catch (e) {
+                    console.error('Local load error:', e);
+                }
+                // First load default
+                appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+                saveLocal();
+            }
+
+            function saveLocal() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                } catch (e) {
+                    console.error('Local save error:', e);
+                }
+            }
+
+            // Firebase Cloud Sync
+            async function initFirebase() {
+                try {
+                    if (typeof __firebase_config === 'undefined') {
+                        updateSyncUI('offline');
+                        return;
+                    }
+                    const cfg = JSON.parse(__firebase_config);
+
+                    if (!cfg || !cfg.apiKey || !cfg.projectId) {
+                        updateSyncUI('offline');
+                        return;
+                    }
+                    updateSyncUI('syncing');
+                    const app = initializeApp(cfg);
+                    db = getFirestore(app);
+                    const auth = getAuth(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                        currentUser = cred.user;
+                    } else {
+                        const cred = await signInAnonymously(auth);
+                        currentUser = cred.user;
+                    }
+
+                    if (!currentUser) {
+                        updateSyncUI('offline');
+                        return;
+                    }
+
+                    const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'jaladhara', 'ledger');
+                    cloudUnsub = onSnapshot(docRef, (snap) => {
+                        if (snap.exists()) {
+                            const data = snap.data();
+                            if (data && data.payload) {
+                                const parsed = JSON.parse(data.payload);
+                                if (parsed && Array.isArray(parsed.workers)) {
+                                    appState = parsed;
+                                    saveLocal();
+                                    renderAll();
+                                }
+                            }
+                        } else {
+                            // Push initial default state to cloud
+                            saveCloud();
+                        }
+                        updateSyncUI('synced');
+                    }, (err) => {
+                        console.error('Firestore listen error:', err);
+                        updateSyncUI('offline');
+                    });
+                } catch (err) {
+                    console.error('Firebase init failed:', err);
+                    updateSyncUI('offline');
+                }
+            }
+
+            async function saveCloud() {
+                saveLocal();
+                if (!db || !currentUser) return;
+                try {
+                    updateSyncUI('syncing');
+                    const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'jaladhara', 'ledger');
+                    await setDoc(docRef, {
+                        payload: JSON.stringify(appState),
+                        updatedAt: Date.now()
+                    });
+                    updateSyncUI('synced');
+                } catch (err) {
+                    console.error('Cloud save error:', err);
+                    updateSyncUI('offline');
+                }
+            }
+
+            // Date Header Render
+            function renderDateBar() {
+                const d = parseDateStr(selectedDate);
+                const day = String(d.getDate()).padStart(2, '0');
+                const month = ML_MONTHS[d.getMonth()];
+                const year = d.getFullYear();
+                const isToday = selectedDate === getTodayStr();
+                const prefix = isToday ? 'ഇന്ന് · ' : '';
+                document.getElementById('displayDateText').textContent = `${prefix}${day} ${month} ${year}`;
+                document.getElementById('datePickerInput').value = selectedDate;
+                document.getElementById('summaryDateLabel').textContent = isToday ? 'ഇന്ന്' : `${day} ${month}`;
+                document.getElementById('summaryMonthLabel').textContent = `${month} ${year}`;
+            }
+
+            // Tab 1: Render Worker Cards
+            function renderWorkerCards() {
+                const container = document.getElementById('workerCardsContainer');
+                container.innerHTML = '';
+
+                const dayRecords = appState.records[selectedDate] || {};
+
+                if (appState.workers.length === 0) {
+                    container.innerHTML = `
+                        <div class="bg-white rounded-2xl border-2 border-[#b8ebd0] p-8 text-center">
+                            <p class="text-xl font-bold text-gray-500">തൊഴിലാളികളെ ചേർത്തിട്ടില്ല</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                appState.workers.forEach((worker) => {
+                    const rec = dayRecords[worker.id];
+                    const hoursVal = rec !== undefined ? rec.hours : worker.defaultHours;
+                    const wageVal = rec !== undefined ? rec.wage : worker.defaultWage;
+                    const status = rec ? rec.status : 'none';
+
+                    const card = document.createElement('div');
+                    card.className = 'bg-white rounded-2xl border-2 border-[#b8ebd0] p-4 shadow-sm space-y-3.5';
+
+                    const statusBadgeHtml = status === 'present'
+                        ? `<span class="text-xs font-extrabold bg-[#e6f7f1] text-[#1d6e54] px-2.5 py-1 rounded-full">✓ സേവ് ചെയ്തു</span>`
+                        : status === 'absent'
+                            ? `<span class="text-xs font-extrabold bg-red-50 text-[#e04a42] px-2.5 py-1 rounded-full">× അവധി</span>`
+                            : '';
+
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <h3 class="text-3xl font-extrabold text-[#0b3d2e] truncate leading-tight">${escapeHtml(worker.name)}</h3>
+                                ${statusBadgeHtml}
+                            </div>
+                            <button type="button" data-action="remove-worker" title="ഒഴിവാക്കുക"
+                                class="w-9 h-9 rounded-full bg-gray-100 hover:bg-red-50 text-gray-400 hover:text-[#e04a42] flex items-center justify-center shrink-0 transition">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="bg-[#e6f7f1] rounded-2xl p-3 text-center">
+                                <div class="text-sm font-bold text-[#1d6e54]">മണിക്കൂർ</div>
+                                <input type="number" inputmode="decimal" step="0.5" min="0"
+                                    class="hours-input w-full bg-transparent text-center text-4xl font-extrabold text-[#0b3d2e] focus:outline-none mt-1"
+                                    value="${hoursVal}">
+                            </div>
+                            <div class="bg-[#fbf0df] rounded-2xl p-3 text-center">
+                                <div class="text-sm font-bold text-[#7c5318]">രൂപ</div>
+                                <input type="number" inputmode="numeric" min="0"
+                                    class="wage-input w-full bg-transparent text-center text-4xl font-extrabold text-[#4a2f08] focus:outline-none mt-1"
+                                    value="${wageVal}">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <button type="button" data-action="save-present" aria-label="സേവ് ചെയ്യുക"
+                                class="bg-[#6ea31e] hover:bg-[#5c8918] active:scale-[0.97] text-white rounded-2xl py-3.5 min-h-[60px] flex items-center justify-center shadow-sm transition">
+                                <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="3.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                                </svg>
+                            </button>
+                            <button type="button" data-action="mark-absent" aria-label="അവധി / പൂജ്യമാക്കുക"
+                                class="bg-[#e04a42] hover:bg-[#c83c35] active:scale-[0.97] text-white rounded-2xl py-3.5 min-h-[60px] flex items-center justify-center shadow-sm transition">
+                                <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="3.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                                </svg>
+                            </button>
+                        </div>
+                    `;
+
+                    const hoursInput = card.querySelector('.hours-input');
+                    const wageInput = card.querySelector('.wage-input');
+
+                    // Save / Mark Present (✓)
+                    card.querySelector('[data-action="save-present"]').addEventListener('click', () => {
+                        const h = parseFloat(hoursInput.value) || 0;
+                        const w = parseFloat(wageInput.value) || 0;
+                        if (!appState.records[selectedDate]) appState.records[selectedDate] = {};
+                        appState.records[selectedDate][worker.id] = { hours: h, wage: w, status: 'present' };
+                        saveCloud();
+                        renderAll();
+                        showToast(`${worker.name}: സേവ് ചെയ്തു`);
+                    });
+
+                    // Mark Absent / Reset to 0 (×)
+                    card.querySelector('[data-action="mark-absent"]').addEventListener('click', () => {
+                        if (!appState.records[selectedDate]) appState.records[selectedDate] = {};
+                        appState.records[selectedDate][worker.id] = { hours: 0, wage: 0, status: 'absent' };
+                        saveCloud();
+                        renderAll();
+                        showToast(`${worker.name}: അവധി രേഖപ്പെടുത്തി`);
+                    });
+
+                    // Permanent delete trigger
+                    card.querySelector('[data-action="remove-worker"]').addEventListener('click', () => {
+                        workerToDeleteId = worker.id;
+                        document.getElementById('deleteWorkerMsg').textContent = `"${worker.name}" യെ ലിസ്റ്റിൽ നിന്ന് സ്ഥിരമായി മാറ്റണോ?`;
+                        const modal = document.getElementById('deleteWorkerModal');
+                        modal.classList.remove('hidden');
+                        modal.classList.add('flex');
+                    });
+
+                    container.appendChild(card);
+                });
+            }
+
+            // Tab 2: Render Summary
+            function renderSummary() {
+                const dayRecords = appState.records[selectedDate] || {};
+                let dPresent = 0, dHours = 0, dAmount = 0;
+
+                appState.workers.forEach((w) => {
+                    const r = dayRecords[w.id];
+                    if (r && r.status === 'present') {
+                        dPresent++;
+                        dHours += Number(r.hours) || 0;
+                        dAmount += Number(r.wage) || 0;
+                    }
+                });
+
+                document.getElementById('dailyPresentCount').textContent = dPresent;
+                document.getElementById('dailyTotalHours').textContent = formatHours(dHours);
+                document.getElementById('dailyTotalAmount').textContent = `₹ ${formatIndian(dAmount)}`;
+
+                // Monthly breakdown for selected date's month
+                const monthPrefix = selectedDate.slice(0, 7); // "YYYY-MM"
+                let mGrandTotal = 0, mGrandHours = 0;
+                const workerStats = {};
+
+                appState.workers.forEach((w) => {
+                    workerStats[w.id] = { name: w.name, days: 0, hours: 0, wage: 0 };
+                });
+
+                Object.keys(appState.records).forEach((dateKey) => {
+                    if (!dateKey.startsWith(monthPrefix)) return;
+                    const dayRec = appState.records[dateKey] || {};
+                    Object.keys(dayRec).forEach((wId) => {
+                        const r = dayRec[wId];
+                        if (r && r.status === 'present' && workerStats[wId]) {
+                            workerStats[wId].days++;
+                            workerStats[wId].hours += Number(r.hours) || 0;
+                            workerStats[wId].wage += Number(r.wage) || 0;
+                            mGrandHours += Number(r.hours) || 0;
+                            mGrandTotal += Number(r.wage) || 0;
+                        }
+                    });
+                });
+
+                document.getElementById('monthlyGrandTotal').textContent = `₹ ${formatIndian(mGrandTotal)}`;
+                document.getElementById('monthlyGrandHours').textContent = formatHours(mGrandHours);
+
+                const listEl = document.getElementById('workerSummaryList');
+                listEl.innerHTML = '';
+
+                Object.values(workerStats).forEach((st) => {
+                    const row = document.createElement('div');
+                    row.className = 'bg-[#f4fbfb] border border-[#d6eee6] rounded-xl p-3.5 flex items-center justify-between gap-2';
+                    row.innerHTML = `
+                        <div>
+                            <div class="text-xl font-extrabold text-[#0b3d2e]">${escapeHtml(st.name)}</div>
+                            <div class="text-sm font-bold text-[#1d6e54] mt-0.5">${st.days} ദിവസം · ${formatHours(st.hours)} മണിക്കൂർ</div>
+                        </div>
+                        <div class="text-2xl font-extrabold text-[#4a2f08] bg-[#fbf0df] px-3 py-1 rounded-xl shrink-0">
+                            ₹ ${formatIndian(st.wage)}
+                        </div>
+                    `;
+                    listEl.appendChild(row);
+                });
+            }
+
+            // Tab 3: Render Charts
+            function renderCharts() {
+                const monthPrefix = selectedDate.slice(0, 7);
+                const workerTotals = appState.workers.map((w) => {
+                    let sum = 0;
+                    Object.keys(appState.records).forEach((dk) => {
+                        if (!dk.startsWith(monthPrefix)) return;
+                        const r = appState.records[dk]?.[w.id];
+                        if (r && r.status === 'present') sum += Number(r.wage) || 0;
+                    });
+                    return { name: w.name, total: sum };
+                });
+
+                const maxWorkerVal = Math.max(100, ...workerTotals.map(w => w.total));
+                const wContainer = document.getElementById('workerChartContainer');
+                wContainer.innerHTML = '';
+
+                workerTotals.forEach((wt) => {
+                    const pct = Math.max(4, Math.round((wt.total / maxWorkerVal) * 100));
+                    const bar = document.createElement('div');
+                    bar.className = 'space-y-1';
+                    bar.innerHTML = `
+                        <div class="flex justify-between text-base font-extrabold text-[#0b3d2e]">
+                            <span>${escapeHtml(wt.name)}</span>
+                            <span>₹ ${formatIndian(wt.total)}</span>
+                        </div>
+                        <div class="w-full h-5 bg-[#e6f7f1] rounded-full overflow-hidden">
+                            <div class="h-full bg-[#6ea31e] rounded-full transition-all duration-300" style="width: ${wt.total > 0 ? pct : 0}%"></div>
+                        </div>
+                    `;
+                    wContainer.appendChild(bar);
+                });
+
+                // Last 7 days vertical bar chart
+                const days = [];
+                const base = parseDateStr(selectedDate);
+                for (let i = 6; i >= 0; i--) {
+                    const d = new Date(base);
+                    d.setDate(d.getDate() - i);
+                    const key = toDateStr(d);
+                    let sum = 0;
+                    const rec = appState.records[key] || {};
+                    Object.values(rec).forEach((r) => {
+                        if (r && r.status === 'present') sum += Number(r.wage) || 0;
+                    });
+                    days.push({ label: String(d.getDate()), total: sum });
+                }
+
+                const maxDayVal = Math.max(100, ...days.map(d => d.total));
+                const dContainer = document.getElementById('dailyChartContainer');
+                dContainer.innerHTML = '';
+
+                days.forEach((dt) => {
+                    const hPct = Math.round((dt.total / maxDayVal) * 100);
+                    const col = document.createElement('div');
+                    col.className = 'flex-1 flex flex-col items-center justify-end h-full gap-1';
+                    col.innerHTML = `
+                        <span class="text-[11px] font-bold text-[#083a6d]">${dt.total > 0 ? formatIndian(dt.total) : ''}</span>
+                        <div class="w-full max-w-[32px] bg-[#083a6d] rounded-t-lg transition-all duration-300" style="height: ${dt.total > 0 ? Math.max(8, hPct) : 2}%; opacity: ${dt.total > 0 ? 1 : 0.15};"></div>
+                        <span class="text-xs font-extrabold text-gray-600">${dt.label}</span>
+                    `;
+                    dContainer.appendChild(col);
+                });
+            }
+
+            function renderAll() {
+                renderDateBar();
+                renderWorkerCards();
+                renderSummary();
+                renderCharts();
+            }
+
+            function escapeHtml(str) {
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+
+            // Tab switching
+            document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const target = btn.getAttribute('data-tab');
+                    document.querySelectorAll('.nav-tab-btn').forEach((b) => {
+                        b.classList.remove('bg-[#e2f2fc]', 'text-[#083a6d]');
+                        b.classList.add('text-gray-500');
+                    });
+                    btn.classList.add('bg-[#e2f2fc]', 'text-[#083a6d]');
+                    btn.classList.remove('text-gray-500');
+
+                    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+                    document.getElementById(`tab-${target}`).classList.add('active');
+                    if (target === 'summary') renderSummary();
+                    if (target === 'chart') renderCharts();
+                });
+            });
+
+            // Date nav events
+            document.getElementById('prevDayBtn').addEventListener('click', () => {
+                const d = parseDateStr(selectedDate);
+                d.setDate(d.getDate() - 1);
+                selectedDate = toDateStr(d);
+                renderAll();
+            });
+            document.getElementById('nextDayBtn').addEventListener('click', () => {
+                const d = parseDateStr(selectedDate);
+                d.setDate(d.getDate() + 1);
+                selectedDate = toDateStr(d);
+                renderAll();
+            });
+            document.getElementById('datePickerInput').addEventListener('change', (e) => {
+                if (e.target.value) {
+                    selectedDate = e.target.value;
+                    renderAll();
+                }
+            });
+
+            // Add Worker Modal events
+            const addModal = document.getElementById('addWorkerModal');
+            document.getElementById('openAddWorkerBtn').addEventListener('click', () => {
+                addModal.classList.remove('hidden');
+                addModal.classList.add('flex');
+                document.getElementById('newWorkerName').focus();
+            });
+            document.getElementById('closeAddWorkerBtn').addEventListener('click', () => {
+                addModal.classList.add('hidden');
+                addModal.classList.remove('flex');
+            });
+            document.getElementById('addWorkerForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const name = document.getElementById('newWorkerName').value.trim();
+                const h = parseFloat(document.getElementById('newWorkerHours').value) || 0;
+                const w = parseFloat(document.getElementById('newWorkerWage').value) || 0;
+                if (!name) return;
+
+                appState.workers.push({
+                    id: 'w-' + Date.now(),
+                    name,
+                    defaultHours: h,
+                    defaultWage: w
+                });
+                e.target.reset();
+                document.getElementById('newWorkerHours').value = 8;
+                document.getElementById('newWorkerWage').value = 800;
+                addModal.classList.add('hidden');
+                addModal.classList.remove('flex');
+                saveCloud();
+                renderAll();
+                showToast(`${name} നെ ചേർത്തു`);
+            });
+
+            // Delete Worker Modal events
+            const delModal = document.getElementById('deleteWorkerModal');
+            document.getElementById('cancelDeleteWorkerBtn').addEventListener('click', () => {
+                workerToDeleteId = null;
+                delModal.classList.add('hidden');
+                delModal.classList.remove('flex');
+            });
+            document.getElementById('confirmDeleteWorkerBtn').addEventListener('click', () => {
+                if (!workerToDeleteId) return;
+                appState.workers = appState.workers.filter(w => w.id !== workerToDeleteId);
+                workerToDeleteId = null;
+                delModal.classList.add('hidden');
+                delModal.classList.remove('flex');
+                saveCloud();
+                renderAll();
+                showToast('ഒഴിവാക്കി');
+            });
+
+            // Share Malayalam Summary
+            document.getElementById('shareSummaryBtn').addEventListener('click', async () => {
+                const d = parseDateStr(selectedDate);
+                const dateLabel = `${d.getDate()} ${ML_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+                const dayRec = appState.records[selectedDate] || {};
+                let lines = [`*ജലധാര - ${dateLabel}*`];
+                let total = 0;
+
+                appState.workers.forEach((w) => {
+                    const r = dayRec[w.id];
+                    if (r && r.status === 'present') {
+                        lines.push(`• ${w.name}: ${formatHours(r.hours)} മണിക്കൂർ - ₹${formatIndian(r.wage)}`);
+                        total += Number(r.wage) || 0;
+                    }
+                });
+                lines.push(`*ആകെ തുക: ₹${formatIndian(total)}*`);
+                const text = lines.join('\n');
+
+                if (navigator.share) {
+                    try {
+                        await navigator.share({ title: 'ജലധാര കണക്ക്', text });
+                        return;
+                    } catch (_) {}
+                }
+                // Fallback copy
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                showToast('കണക്ക് കോപ്പി ചെയ്തു!');
+            });
+
+            // JSON Export
+            document.getElementById('exportJsonBtn').addEventListener('click', () => {
+                const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `jaladhara-backup-${getTodayStr()}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('ബാക്കപ്പ് ഡൗൺലോഡ് ചെയ്തു');
+            });
+
+            // JSON Import
+            document.getElementById('importJsonInput').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    try {
+                        const parsed = JSON.parse(reader.result);
+                        if (parsed && Array.isArray(parsed.workers) && parsed.records) {
+                            appState = parsed;
+                            saveCloud();
+                            renderAll();
+                            showToast('ബാക്കപ്പ് തിരികെ എടുത്തു!');
+                        } else {
+                            showToast('ശരിയായ ബാക്കപ്പ് ഫയൽ അല്ല', true);
+                        }
+                    } catch (err) {
+                        showToast('ഫയൽ വായിക്കാൻ കഴിഞ്ഞില്ല', true);
+                    }
+                };
+                reader.readAsText(file);
+                e.target.value = '';
+            });
+
+            // Start App
+            loadLocal();
+            renderAll();
+            initFirebase();
+        })();
+    </script>
+</body>
+</html>
